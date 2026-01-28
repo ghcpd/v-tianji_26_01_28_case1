@@ -1,0 +1,81 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: I’m going to skim the key docs and entry points (README, package.json, store/reducers/actions/context/components) to spot places where behavior/conventions aren’t explicit, then I’ll list the specific clarifying questions tied to those files so you can confirm intent before any changes.
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/README.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.js)
+
+Got it. I’ve already spotted a few “can’t safely assume” areas (mixed state approaches, implicit APIs, and an effectively no-op context updater). Next I’ll read the store/actions/context/components to ground each question in a concrete file/behavior.
+
+User: continue
+
+GitHub Copilot: I’m going to read the state-management and UI modules (store/reducers/actions/context/components) to pinpoint where behavior is implied but not documented, then I’ll turn those into concrete “don’t assume” questions.
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/actions/userActions.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/store.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/userReducer.js)
+
+I found the Redux user slice and async actions; next I’ll read the actual root reducer path (looks like index.js) plus the components and context to identify mismatches and implied conventions.
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/context/UserContext.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserList.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserForm.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/DataDisplay.js)
+
+- What is the intended “source of truth” for the user list across Redux, Context, and component-local state? Pointer: App.js, UserList.js, UserContext.js. Risky assumption: that it’s safe to remove/ignore one of these layers (Redux vs Context vs local fetch) without changing intended behavior. Needs: maintainer input (could be confirmable via prior design notes/PR discussion, but none is referenced).
+
+- Is `UserContext` meant to be functional or just a placeholder/demo? Pointer: App.js (Provider passes `updateUsers: () => {}`) and UserContext.js (default `updateUsers`). Risky assumption: that no code relies on Context updates now or will soon, so it can be treated as inert. Needs: maintainer input.
+
+- What is the expected shape of `UserContext.Provider`’s `users` value (array vs slice object)? Pointer: App.js passes `globalUsers = useSelector(state => state.users)` (an object with `items/loading/error`), while UserList.js treats `contextUsers.users` as an array (`.length`, `.map`). Risky assumption: that this mismatch is accidental and safe to “correct” without breaking any intended override behavior. Needs: maintainer input.
+
+- Should the app fetch users in multiple places, or is that duplication unintentional? Pointer: App.js dispatches `fetchUsers()`; UserList.js independently calls `axios.get(...)` on mount. Risky assumption: that removing one fetch won’t change timing, loading UX, or network behavior expected by the team. Needs: maintainer input.
+
+- Are we expected to keep using JSONPlaceholder as the “API”, or is it a stand-in for a real backend? Pointer: userActions.js, UserList.js, UserForm.js all hardcode `https://jsonplaceholder.typicode.com/users`. Risky assumption: that endpoint stability/auth/error behavior doesn’t matter and can be treated as a mock. Needs: likely maintainer input (could be answerable via docs, but README is vague).
+
+- What should happen after “Add User” succeeds—should the UI update immediately, and if so, how? Pointer: userActions.js dispatches `ADD_USER`, but userReducer.js has no `ADD_USER` case. Risky assumption: that “add user” is intentionally non-updating or purely illustrative, so changing reducer behavior wouldn’t violate expectations. Needs: maintainer input.
+
+- Are both submit paths (“Redux” and “Fetch”) intentional, and which one is considered canonical? Pointer: UserForm.js has two forms: `submitForm` dispatches Redux thunk; `handleSubmit` does a raw `fetch` POST. Risky assumption: that consolidating/removing one path won’t break a teaching/demo goal or a specific flow being validated. Needs: maintainer input.
+
+- What are the conventions for HTTP clients and where requests should live (actions vs components)? Pointer: axios in userActions.js and UserList.js, fetch in UserForm.js and App.js. Risky assumption: that mixing axios/fetch and doing requests inside components is acceptable and won’t be rejected in review. Needs: could be resolved via contributing guidelines, but none exist in-repo → maintainer input.
+
+- What is `/api/data`, where is it served from in dev/prod, and what shape does it return? Pointer: App.js does `fetch('/api/data')`, while package.json has no `proxy` and there’s no backend code in this repo. Risky assumption: that contributors can run the app without additional services, or that a 404 is acceptable. Needs: maintainer input (or external/internal docs).
+
+- What are the expected error and loading UX standards? Pointer: userReducer.js tracks `loading/error`, but UserList.js uses its own `isLoading` and does not read `error`; App.js doesn’t handle `/api/data` failures. Risky assumption: that current minimal handling is the intended UX baseline and changes won’t be considered regressions. Needs: maintainer input.
+
+- Is console logging considered acceptable in this project (or should events be handled differently)? Pointer: UserList.js logs on click and on mouse down. Risky assumption: that adding/removing logs or changing interaction handlers won’t violate observability or cleanliness norms. Needs: could be resolved via style/contributing docs; absent → maintainer input.
+
+- Why are both `onClick` and `onMouseDown` used for selection, and what interaction semantics are intended? Pointer: UserList.js attaches both to each user row. Risky assumption: that changing one won’t affect selection timing, accessibility expectations, or downstream integrations (even if currently only logging). Needs: maintainer input.
+
+- Is `DataDisplay` meant to show two different derived views (“processed” vs “transformed”), or is it redundant state? Pointer: DataDisplay.js keeps both `items` and `stuff`, then renders both derived lists. Risky assumption: that simplifying internal state or changing what’s rendered won’t break a demo requirement or a consumer expectation. Needs: maintainer input (could be answerable via README/design doc, but none present).
+
+- What are the project’s contribution norms (branching, formatting, linting, testing expectations), and where are the “project guidelines” referenced? Pointer: README.md says “Please refer to the project guidelines for contributing” but provides no link/file. Risky assumption: that default CRA/React conventions are acceptable (e.g., Prettier/ESLint defaults, test requirements) and won’t cause review churn. Needs: maintainer input (or a missing doc to be pointed to).
+
+If you want, I can also do a quick repo-wide search for any hidden docs (e.g., CONTRIBUTING, ADRs, wiki links in comments) to see which of these can be answered without maintainer time.
