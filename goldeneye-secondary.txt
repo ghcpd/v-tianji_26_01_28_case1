@@ -1,0 +1,86 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/context/UserContext.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/store.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/userReducer.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/actions/userActions.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserList.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserForm.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/DataDisplay.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/README.md)
+
+Searched for regex `ADD_USER|ADD_USER_ERROR|FETCH_USERS_START|FETCH_USERS_SUCCESS|FETCH_USERS_FAILURE` (`**/src/**`), 8 results
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.css)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.css)
+
+## ✅ Key Uncertainties & Clarifying Questions (Blocking Safe Contribution)
+
+> ⚠️ I found overlapping state sources, duplicated API calls, and placeholder/unused pathways. Without explicit contracts, any “cleanup” or extension risks breaking implicit behaviors or team norms.
+
+| ❓ Question | 📁 Concrete Reference | ⚠️ Risky Assumption If Unanswered | 👤 Maintainer Input? |
+|---|---|---|---|
+| **Which state source is the single source of truth for users (Redux vs Context vs component-local fetch)?** | UserList.js (redux + context + local axios), App.js (`UserContext.Provider`), UserContext.js | Assuming Redux is canonical and removing context or local fetch could break intended fallback/demo flows or tests relying on multiple sources. | **Yes** |
+| **Is the `UserContext` value supposed to provide `users` as an array or the full slice `{ items, loading, error }`?** | App.js (`value={{ users: globalUsers, ... }}` where `globalUsers` is the entire slice) | Treating `users` as an array when it’s a slice object could break consumers; reshaping silently could break existing patterns. | **Yes** |
+| **What is the intended precedence when Redux users and Context users differ?** | UserList.js (`displayUsers` prefers context if length > 0) | Assuming “latest fetch wins” or “Redux always preferred” might overwrite intentionally injected context data (e.g., for tests or overrides). | **Yes** |
+| **Why does `UserList` perform its own axios fetch in addition to `fetchUsers` thunk in `App`?** | UserList.js local `loadData` vs App.js `dispatch(fetchUsers())` | Removing the duplicate fetch could break offline/demo flows or timing-dependent behavior; keeping it may cause double calls/races. | **Yes** |
+| **Should `userReducer` handle `ADD_USER` / `ADD_USER_ERROR`, and what is the expected mutation (append vs refetch vs replace)?** | userActions.js (dispatches `ADD_USER`, `ADD_USER_ERROR`), userReducer.js (no cases) | Assuming append could violate server-of-record rules; assuming refetch could add latency; leaving unhandled may hide errors. | **Yes** |
+| **Is the `addUser` POST to `https://jsonplaceholder.typicode.com/users` purely a mock, or will a real backend be swapped in? What is the expected response shape contract?** | userActions.js `axios.post` | Assuming JSONPlaceholder semantics (e.g., auto-generated `id`) may not hold for production API; shape mismatches could break rendering or reducers. | **Yes** |
+| **What is the contract and availability for `/api/data` used in App.js?** | App.js `fetch('/api/data')` | Assuming a dev proxy or backend exists could fail in local/dev builds; guessing the schema could lead to brittle `DataDisplay` usage. | **Yes** |
+| **What semantics differentiate `processData` vs `transformItems` in `DataDisplay`?** | DataDisplay.js | Collapsing or refactoring them without knowing intended distinct pipelines could remove observability or domain-specific transformations. | **Maybe** (check any internal docs) |
+| **Are `DataDisplay` consumers guaranteed to pass arrays of objects? How should non-array or large payloads be handled?** | DataDisplay.js assumes `data.map` | Assuming always-array could throw; adding guards without guidance might mask failures that tests rely on. | **Yes** |
+| **Why are there two parallel forms in `UserForm` (Redux dispatch vs direct fetch)? Which is canonical for new contributions?** | UserForm.js (`submitForm` vs `handleSubmit`) | Removing one path or consolidating could break demos/tests showing both patterns; choosing wrong path could misalign with team’s teaching goals. | **Yes** |
+| **Are there validation, error, or UX standards for forms (e.g., required fields, inline errors, toasts)?** | UserForm.js lacks validation/error handling | Adding validation or error surfacing without standards could conflict with UX conventions; leaving as-is may violate accessibility requirements. | **Yes** |
+| **How should loading/error states be surfaced—Redux slice vs component-local flags?** | `userReducer` has `loading`/`error`; `UserList` uses its own `isLoading`; no error UI | Assuming Redux `loading` should drive UI could break intentional local control; ignoring errors might violate product requirements. | **Yes** |
+| **Are action type strings meant to be centralized constants or is inline string usage acceptable?** | userActions.js, userReducer.js use raw strings | Introducing constants or RTK without guidance could clash with existing conventions or tooling. | **Maybe** (check contributing docs/issues) |
+| **Is Redux Toolkit (RTK) adoption planned or are we expected to stick to `createStore` + thunk?** | store.js uses legacy `createStore` | Migrating prematurely could disrupt educational objectives or debugging practices; not migrating might block planned refactors. | **Yes** |
+| **Do we have guidelines for combining Context with Redux (when to use which, and how to avoid duplication)?** | App.js (`UserContext.Provider`), UserList.js | Assuming Context is legacy or purely for memoization could lead to removing intended cross-cutting state. | **Yes** |
+| **How should we handle selection events (`onClick` vs `onMouseDown`) and what are accessibility expectations?** | UserList.js uses both `onClick` and `onMouseDown`, no ARIA roles | Changing event handlers without understanding intended interaction (e.g., drag, long-press) could break UI/UX or accessibility audits. | **Yes** |
+| **Is there a design system or CSS naming/theming convention to follow?** | Classes in App.css, `UserList`, `UserForm`, `DataDisplay` | Introducing CSS modules/Tailwind or renaming classes could conflict with existing styling guidelines or future theming plans. | **Maybe** (check style guide) |
+| **What are the testing expectations (RTL, Jest defaults from CRA, snapshot policy) and coverage thresholds?** | No tests present; `react-scripts test` in package.json | Adding tests with the wrong tooling or patterns could add maintenance burden; skipping tests may violate contribution rules. | **Yes** |
+| **Are there contribution guidelines/code style rules (linting, formatting, commit messages) beyond the README reference?** | README.md references “project guidelines” but none included | Assuming Prettier/ESLint/Conventional Commits without confirmation could cause CI friction or review churn. | **Yes** |
+| **Do we need to support specific browser targets or mobile/responsive behaviors?** | Not specified anywhere | Implementing modern APIs without polyfills, or ignoring responsiveness, could violate product requirements. | **Yes** |
+| **Any constraints on external calls/rate limits for JSONPlaceholder or `/api/data` (e.g., debounce/cache requirements)?** | App.js + UserList.js double-fetch | Adding retries or caching without guidance could hide failures; leaving double-calls might hit rate limits or skew analytics. | **Yes** |
+| **How should errors be surfaced/logged (console vs logger service) and are there privacy/compliance considerations?** | UserList.js logs clicks; actions pass `error.message` | Logging PII (emails/names) without policy could be a compliance risk; removing logs might remove intentional instrumentation. | **Yes** |
+| **Are we allowed to introduce TypeScript or must we stay in plain JS?** | Entire codebase is JS | Adding TS typings could be welcome—or could complicate onboarding/tooling if not planned. | **Yes** |
+
+---
+
+💡 **Next Steps Suggestion (non-code):**
+- Confirm or locate any internal “project guidelines” referenced in README.md.
+- Ask maintainers to document the intended data flow (Redux vs Context vs local fetch) and API contracts.
+- Align on action/reducer conventions and testing/tooling expectations before touching implementation.
+
+If you’d like, I can format these into an issue template or discussion thread prompts.
