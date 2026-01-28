@@ -1,0 +1,101 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/README.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/store.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/context/UserContext.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/actions/userActions.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserForm.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserList.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/DataDisplay.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.css)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.css)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/public/index.html)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/userReducer.js)
+
+Below are the clarifying questions needed before making safe changes.
+
+1) What is the authoritative source of user data?
+- Uncertainty: User selection falls back across Redux, Context, and component state in UserList.js.
+- Risky assumption: Treating Redux as the single source of truth could break intended precedence or fallback order.
+- Resolution: Requires maintainer input.
+
+2) Is `UserContext` intended to be active or just a placeholder?
+- Uncertainty: `UserContext.Provider` provides `updateUsers` as a no-op in App.js and `UserContext` default is empty in UserContext.js.
+- Risky assumption: Removing or wiring it up could change behavior if it is used for future or hidden flows.
+- Resolution: Requires maintainer input.
+
+3) What is the expected `/api/data` contract and how is it served?
+- Uncertainty: `fetch('/api/data')` lacks any documented API contract or proxy configuration in App.js and README only mentions “external APIs” in README.md.
+- Risky assumption: Changing the shape or timing of `appData` consumption could break the UI.
+- Resolution: Likely requires maintainer input unless API docs exist elsewhere.
+
+4) Are calls to jsonplaceholder intended as production behavior or mock data?
+- Uncertainty: Multiple components call https://jsonplaceholder.typicode.com/users in userActions.js, UserList.js, and UserForm.js.
+- Risky assumption: Replacing with a real API or environment-based config could break expectations for demo or tests.
+- Resolution: Requires maintainer input.
+
+5) What should happen after adding a user?
+- Uncertainty: `addUser` dispatches `ADD_USER` in userActions.js, but the reducer handles only fetch-related actions in userReducer.js.
+- Risky assumption: Adding reducer handling could change current behavior if additions are intentionally ignored.
+- Resolution: Requires maintainer input.
+
+6) Are both user submission paths required?
+- Uncertainty: There are two forms: one dispatches Redux action and one does a `fetch` POST directly in UserForm.js.
+- Risky assumption: Removing or consolidating might break a supported workflow or demo requirement.
+- Resolution: Requires maintainer input.
+
+7) Are the click and mouse-down handlers meant to trigger side effects?
+- Uncertainty: `handleUserClick` and `onUserSelect` only log to console in UserList.js.
+- Risky assumption: Replacing with navigation or selection state could conflict with intended analytics or future integrations.
+- Resolution: Requires maintainer input.
+
+8) Is the dual processing in `DataDisplay` intentional?
+- Uncertainty: `processData` and `transformItems` both run on the same input in DataDisplay.js.
+- Risky assumption: Collapsing or optimizing could change the displayed output format.
+- Resolution: Requires maintainer input.
+
+9) What are the project conventions for choosing state management?
+- Uncertainty: README indicates “multiple state management approaches” without rules in README.md, while the code mixes Redux, Context, and local state across components.
+- Risky assumption: Implementing new features with the wrong pattern could violate team norms.
+- Resolution: Can be resolved by existing contribution guidelines if they exist; otherwise requires maintainer input.
+
+10) Where are the contribution guidelines and style conventions?
+- Uncertainty: README says “Please refer to the project guidelines” but none are present in README.md.
+- Risky assumption: Any edits could conflict with expectations for formatting, naming, or testing.
+- Resolution: Can be resolved via existing docs if available; otherwise requires maintainer input.
