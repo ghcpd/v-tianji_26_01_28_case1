@@ -1,0 +1,187 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/README.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/context/UserContext.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/store.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/userReducer.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/actions/userActions.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserForm.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserList.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/DataDisplay.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.css)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.css)
+
+## ❓ Clarifying Questions to Avoid Risky Assumptions
+
+Below are concrete uncertainties tied to specific files/behaviors, why assumptions would be risky, and whether maintainer input is required.
+
+---
+
+### 🧠 State Management & Data Flow
+
+1. **What is the authoritative source of truth for users (`redux` vs `context` vs local component state)?**  
+   - 📍 App.js, UserContext.js, UserList.js  
+   - ⚠️ Risky assumption: Choosing one source could desync displays or break intended layering (context overrides redux overrides component fetch).  
+   - 🙋‍♂️ Maintainer input likely required (README only hints at “multiple state management approaches” without rules).
+
+2. **Is `UserContext.updateUsers` meant to be functional or a placeholder?**  
+   - 📍 UserContext.js (noop), consumed in App.js provider  
+   - ⚠️ Risky assumption: Using or removing it could break future expectations or tests relying on context updates.  
+   - 🙋‍♂️ Maintainer input needed (no documented contract).
+
+3. **Should we keep dual fetching of users (`redux` thunk vs local axios in `UserList`) or consolidate?**  
+   - 📍 userActions.js (`fetchUsers`), UserList.js (`axios` in `useEffect`)  
+   - ⚠️ Risky assumption: Removing one path might remove a demo or fallback; keeping both might double-call APIs unintentionally.  
+   - 🙋‍♂️ Maintainer input needed.
+
+4. **Are action type strings meant to be centralized constants or inline strings?**  
+   - 📍 userReducer.js uses string literals; userActions.js dispatches others  
+   - ⚠️ Risky assumption: Introducing constants could diverge from team conventions or break legacy expectations.  
+   - 📄 Could be resolved via existing coding standards if available.
+
+5. **What is the expected reducer handling for `ADD_USER` / `ADD_USER_ERROR`?**  
+   - 📍 userActions.js dispatches these types; `userReducer` lacks corresponding cases  
+   - ⚠️ Risky assumption: Adding reducer cases without knowing desired merging or error semantics could misrepresent server state.  
+   - 🙋‍♂️ Maintainer input recommended.
+
+---
+
+### 🌐 API Contracts & Endpoints
+
+6. **What is the canonical API base (jsonplaceholder vs `/api`), and is a proxy expected?**  
+   - 📍 userActions.js hits `https://jsonplaceholder.typicode.com/users`; App.js calls `/api/data`; no `proxy` field in package.json  
+   - ⚠️ Risky assumption: Hardcoding endpoints may break local dev or CI; assuming a proxy exists could lead to failed fetches.  
+   - 🙋‍♂️ Maintainer input needed (or internal environment docs).
+
+7. **What is the expected shape of `/api/data` consumed by `DataDisplay`?**  
+   - 📍 App.js fetch → `DataDisplay` expects array-like objects  
+   - ⚠️ Risky assumption: Processing logic (`processData`, `transformItems`) might fail silently if shape differs.  
+   - 🙋‍♂️ Maintainer input needed unless API schema is documented elsewhere.
+
+8. **Is posting to jsonplaceholder a mere demo or part of integration tests?**  
+   - 📍 `userActions.addUser`, `UserForm.handleSubmit` fetch  
+   - ⚠️ Risky assumption: Removing or changing endpoints could break demonstration flows or contract tests.  
+   - 🙋‍♂️ Maintainer input needed.
+
+9. **Should new users have stable IDs, and how are IDs generated/merged?**  
+   - 📍 `UserList` uses `user.id` as `key`; `addUser` response shape from jsonplaceholder can be inconsistent  
+   - ⚠️ Risky assumption: Assuming server returns IDs could cause key collisions or rendering bugs.  
+   - 🙋‍♂️ Maintainer input needed.
+
+---
+
+### 🧩 Component Behaviors & UX
+
+10. **Is `UserForm` intended to keep both submission paths (Redux vs direct fetch)?**  
+    - 📍 UserForm.js (two forms, two state buckets)  
+    - ⚠️ Risky assumption: Removing or consolidating may remove a comparative example or a required fallback.  
+    - 🙋‍♂️ Maintainer input needed.
+
+11. **How should loading and error states be surfaced to users?**  
+    - 📍 `userReducer` maintains `loading`/`error`; `UserList` has its own `isLoading`; components don’t read `error`  
+    - ⚠️ Risky assumption: Introducing UI for errors or reusing existing flags without guidance could duplicate spinners or hide failures.  
+    - 🙋‍♂️ Maintainer input recommended.
+
+12. **What is the expected precedence order between context users, redux users, and locally fetched users in `UserList`?**  
+    - 📍 UserList.js (`contextUsers.users` > `reduxUsers` > `componentUsers`)  
+    - ⚠️ Risky assumption: Changing order could alter displayed data in multi-source scenarios.  
+    - 🙋‍♂️ Maintainer input needed.
+
+13. **Is logging user interactions (`handleUserClick`, `onUserSelect`) a placeholder or part of analytics?**  
+    - 📍 `UserList` console logs  
+    - ⚠️ Risky assumption: Removing logs might drop instrumentation; keeping them might violate logging policies.  
+    - 📄 Could be clarified via project guidelines if exist.
+
+14. **Is `DataDisplay`’s double state (`items` vs `stuff`) intentional to demonstrate processing steps?**  
+    - 📍 DataDisplay.js  
+    - ⚠️ Risky assumption: Refactoring to a single source might remove a teaching example or side-by-side comparison.  
+    - 🙋‍♂️ Maintainer input helpful.
+
+---
+
+### 🛠 Tooling, Testing, and Conventions
+
+15. **What coding style, linting, and formatting standards are required?**  
+    - 📍 No `.eslintrc`, `.prettierrc`, or scripts beyond `react-scripts`  
+    - ⚠️ Risky assumption: Introducing new tooling or formatting could conflict with team norms.  
+    - 🙋‍♂️ Maintainer input or internal docs needed.
+
+16. **What testing framework patterns should new tests follow (RTL vs Enzyme, snapshot policies)?**  
+    - 📍 package.json only has `react-scripts test`; no tests present  
+    - ⚠️ Risky assumption: Adding tests in a different style could create inconsistency.  
+    - 🙋‍♂️ Maintainer input or existing CI guidelines needed.
+
+17. **Are there CI/CD constraints (Node version, required scripts, lint checks) we must align with?**  
+    - 📍 package.json lacks engines/CI config; README minimal  
+    - ⚠️ Risky assumption: Using unsupported Node versions or missing required commands could break pipelines.  
+    - 🙋‍♂️ Maintainer input required unless CI docs exist.
+
+18. **Preferred HTTP client (`axios` vs `fetch`) for new code?**  
+    - 📍 Mix of `axios` (`userActions`, `UserList`) and `fetch` (App.js, `UserForm.handleSubmit`)  
+    - ⚠️ Risky assumption: Adding more of one might contradict team standardization plans.  
+    - 🙋‍♂️ Maintainer input needed.
+
+---
+
+### 🔐 Security, Config, and Deployment
+
+19. **How should environment configuration be handled (e.g., `REACT_APP_*`), and are secrets involved?**  
+    - 📍 Hardcoded URLs; no `.env` guidance  
+    - ⚠️ Risky assumption: Committing endpoints or keys could violate policies; failing to use expected env vars could break deployments.  
+    - 🙋‍♂️ Maintainer input needed.
+
+20. **Any requirements around CORS, auth, or data privacy for user data?**  
+    - 📍 External calls to public APIs; unspecified auth model  
+    - ⚠️ Risky assumption: Adding headers or tokens without policy could leak secrets; ignoring auth could break real backend usage.  
+    - 🙋‍♂️ Maintainer input required.
+
+---
+
+### 📐 Domain & Future Roadmap
+
+21. **Is there a defined user schema beyond `name`/`email` (e.g., address, phone) that we must preserve?**  
+    - 📍 `UserList` renders `user.name`/`user.email`; jsonplaceholder includes additional fields  
+    - ⚠️ Risky assumption: Dropping fields or misrendering could break downstream expectations.  
+    - 🙋‍♂️ Maintainer input or domain docs needed.
+
+22. **Are there accessibility or localization standards this app must meet?**  
+    - 📍 Forms and lists lack ARIA/i18n cues  
+    - ⚠️ Risky assumption: Implementing UI changes without standards could fail audits.  
+    - 🙋‍♂️ Maintainer input required if standards exist.
+
+---
+
+> ✅ Highlight: The mixing of Redux, Context, and local fetching (App.js, UserList.js, UserContext.js) is the most critical uncertainty; clarifying the intended data flow is essential before contributing.
