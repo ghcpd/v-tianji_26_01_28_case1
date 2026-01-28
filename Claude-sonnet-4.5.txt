@@ -1,0 +1,122 @@
+User: You are reviewing an existing frontend application as a new external contributor.
+
+The codebase works, but several design decisions, behaviors, and conventions are unclear or only partially documented.
+You do not have access to the project's full history or internal discussions.
+
+Before writing any code, your task is to identify what you cannot safely assume.
+Focus on uncertainties that are important enough to block safe contribution if left unanswered.
+
+List the clarifying questions you would ask to avoid breaking existing behavior or project norms.
+Consider both technical behavior and team or project conventions.
+
+For each question:
+- Point to the concrete uncertainty (file, module, comment, or observed behavior).
+- Explain what assumption would be risky without an answer.
+- Indicate whether this question requires maintainer input or can be resolved via existing discussions or documentation.
+
+Do not propose implementations, fixes, or design changes.
+
+GitHub Copilot: I'll review the codebase to identify unclear design decisions and conventions that would block safe contribution. Let me examine the key files first. 
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/package.json)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/README.md)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/App.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/index.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/context/UserContext.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/actions/userActions.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/store.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/userReducer.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserList.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/UserForm.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/components/DataDisplay.js)
+
+Read [](file:///c%3A/Users/v-tianji/Desktop/ghcpd/v-tianji_26_01_28_case1/src/store/reducers/index.js)
+
+Based on my review of the codebase, here are the clarifying questions I would ask before contributing:
+
+## **State Management Architecture**
+
+**1. Which state management approach should be used for user data going forward?**
+- **Concrete uncertainty:** App.js passes `globalUsers` from Redux to `UserContext`, but UserList.js implements a fallback chain: Context → Redux → Local State. Meanwhile, UserList.js also fetches users directly via axios.
+- **Risky assumption:** Adding a new feature that displays users without knowing which source is canonical could break existing behavior or create state synchronization bugs.
+- **Resolution:** **Requires maintainer input** — this is an architectural decision about the migration path or intended coexistence strategy.
+
+**2. Is the application in the middle of a migration from one state pattern to another?**
+- **Concrete uncertainty:** Three different state management patterns coexist (Redux with thunk, Context API, component-local state). UserForm.js has two complete form implementations with duplicate state (`formData` and `inputValues`).
+- **Risky assumption:** Assuming this is final architecture vs. temporary migration state would lead to either premature refactoring or perpetuating a pattern intended to be removed.
+- **Resolution:** **Requires maintainer input** — needs context about project history and roadmap.
+
+## **API Integration**
+
+**3. What is the expected behavior when the `/api/data` endpoint fails or is unavailable?**
+- **Concrete uncertainty:** App.js fetches `/api/data` with no error handling, timeout, or loading state, unlike the user fetching which has proper error states in userReducer.js.
+- **Risky assumption:** Adding error handling might be unnecessary if this endpoint is guaranteed to exist, or it might be critically missing if the endpoint is optional/external.
+- **Resolution:** **Requires maintainer input** — needs clarification on deployment environment and API contract.
+
+**4. Are the JSONPlaceholder API calls intended for production or just development/testing?**
+- **Concrete uncertainty:** Both userActions.js and UserList.js hardcode `https://jsonplaceholder.typicode.com/users`.
+- **Risky assumption:** Adding features that depend on this API structure without knowing if it's a mock could break when switching to a real backend.
+- **Resolution:** **Could check** documentation/environment configs, but likely **requires maintainer input** about deployment plans.
+
+**5. Should the `addUser` action update the local state or rely on JSONPlaceholder's mock response?**
+- **Concrete uncertainty:** userActions.js dispatches `ADD_USER` action, but userReducer.js doesn't handle it — the action is dispatched but has no effect.
+- **Risky assumption:** Implementing the missing reducer case without knowing the intended behavior (optimistic update, refetch, or ignore) could break expected UX.
+- **Resolution:** **Requires maintainer input** — this appears to be incomplete functionality.
+
+## **Component Behavior**
+
+**6. What is the intended purpose of having two separate forms in UserForm?**
+- **Concrete uncertainty:** UserForm.js renders two forms with different submission handlers (`submitForm` using Redux, `handleSubmit` using fetch directly), each with separate state.
+- **Risky assumption:** This might be A/B testing, a comparison tool, or unfinished work. Modifying or removing either could break an intentional feature.
+- **Resolution:** **Requires maintainer input** — the dual implementation suggests specific intent that's not documented.
+
+**7. What is the semantic difference between `handleUserClick` and `onUserSelect`?**
+- **Concrete uncertainty:** UserList.js defines both handlers — `onClick` and `onMouseDown` — that do the same thing (console.log) but with different names suggesting different purposes.
+- **Risky assumption:** Implementing actual functionality for one without knowing the intended distinction could break expected interaction patterns.
+- **Resolution:** **Requires maintainer input** — the naming suggests different business logic that's not yet implemented.
+
+**8. Why does DataDisplay maintain two separate states that receive the same data?**
+- **Concrete uncertainty:** DataDisplay.js initializes both `items` and `stuff` from the same `data` prop, with nearly identical processing functions (`processData` and `transformItems`).
+- **Risky assumption:** This might represent planned feature divergence, or might be duplicated code. Consolidating could break if they're meant to evolve separately.
+- **Resolution:** **Requires maintainer input** — the duplication appears intentional but undocumented.
+
+## **Conventions & Standards**
+
+**9. What is the project's convention for naming action types?**
+- **Concrete uncertainty:** Action types use different patterns: `FETCH_USERS_START/SUCCESS/FAILURE` (namespaced) vs. `ADD_USER` (not namespaced), `ADD_USER_ERROR` vs. `FETCH_USERS_FAILURE` (inconsistent suffixes).
+- **Risky assumption:** Adding new actions with inconsistent naming could fragment the codebase further or break tooling that expects patterns.
+- **Resolution:** **Could check** existing PRs/discussions for standards, but may **require maintainer input** if not documented.
+
+**10. Is there a preferred pattern for async operations: thunks, direct fetch, or axios?**
+- **Concrete uncertainty:** The codebase uses all three: redux-thunk with axios in userActions.js, direct fetch in App.js and UserForm.js, and axios in UserList.js.
+- **Risky assumption:** Using the wrong pattern could make code inconsistent with team standards or miss required error handling/logging infrastructure.
+- **Resolution:** **Requires maintainer input** — this affects architecture consistency.
+
+## **Configuration & Environment**
+
+**11. Why is the `updateUsers` function in UserContext a no-op?**
+- **Concrete uncertainty:** App.js passes `updateUsers: () => {}` to the context, suggesting functionality that was removed, not yet implemented, or intentionally disabled.
+- **Risky assumption:** Implementing this function without knowing why it's empty could resurrect deprecated behavior or break an intentional design constraint.
+- **Resolution:** **Requires maintainer input** — needs context about why this exists as no-op.
+
+**12. What determines when to show the loading state in UserList?**
+- **Concrete uncertainty:** UserList.js only tracks loading for its local axios call, but displays users from Redux (which has its own loading state in the reducer) or Context.
+- **Risky assumption:** The loading indicator might not reflect the actual data source being displayed, potentially showing stale data as "loaded."
+- **Resolution:** **Requires maintainer input** — needs clarification on intended UX for the loading state priority.
+
+**13. Is the count button in App.js serving a specific purpose?**
+- **Concrete uncertainty:** App.js includes a counter button in the header that appears unrelated to user management functionality.
+- **Risky assumption:** This might be a debugging tool, placeholder, or actual feature. Removing it or building similar UI elements without understanding its purpose could be wrong.
+- **Resolution:** **Requires maintainer input** — the purpose is unclear from code alone.
+
+Each of these questions represents a decision point where making changes without clarity could silently break existing behavior, violate team conventions, or implement features incorrectly.
